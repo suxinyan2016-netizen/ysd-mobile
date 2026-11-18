@@ -201,6 +201,21 @@
         "navigationBarTitleText": "盘点录入",
         "navigationStyle": "custom"
       }
+    },
+    {
+      "path": "pages/relabel-list/index",
+      "style": {
+        "navigationBarTitleText": "换标列表",
+        "navigationStyle": "custom",
+        "enablePullDownRefresh": true
+      }
+    },
+    {
+      "path": "pages/parcel-add/item-relabel-entry",
+      "style": {
+        "navigationBarTitleText": "商品换标录入",
+        "navigationStyle": "custom"
+      }
     }
   ],
   "globalStyle": {

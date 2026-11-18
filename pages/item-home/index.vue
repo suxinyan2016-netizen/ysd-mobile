@@ -75,6 +75,15 @@
             </view>
             <text class="pcard-desc">盘点任务列表</text>
           </view>
+          <view class="primary-card" hover-class="card-active" @click="openRelabel">
+            <view class="pcard-header">
+              <view class="pcard-icon" style="background:linear-gradient(135deg,#eb2f96,#c41d7f);">
+                <text class="pcard-icon-text">换</text>
+              </view>
+              <text class="pcard-label">换标</text>
+            </view>
+            <text class="pcard-desc">商品换标操作</text>
+          </view>
         </view>
       </view>
     </view>
@@ -147,6 +156,17 @@ function openStocktake(){
   }catch(e){
     console.warn('navigateTo failed, retrying without leading slash', e)
     try{ uni.navigateTo({ url: 'pages/stocktake-list/index' }) }catch(err){ console.error('navigation failed', err); uni.showToast({ title: '无法打开盘点列表', icon:'none' }) }
+  }
+}
+function openRelabel(){
+  try{
+    let uid = userStore.userInfo?.id || userStore.userInfo?.userId
+    if (!uid){ try{ const s = uni.getStorageSync('loginUser'); if (s){ const p = typeof s === 'string' ? JSON.parse(s) : s; uid = p?.id || p?.userId } }catch(e){} }
+    const keeperId = encodeURIComponent(uid || '')
+    uni.navigateTo({ url: `/pages/relabel-list/index?keeperId=${keeperId}` })
+  }catch(e){
+    console.warn('navigateTo failed, retrying without leading slash', e)
+    try{ uni.navigateTo({ url: `pages/relabel-list/index?keeperId=${encodeURIComponent(userStore.userInfo?.id||'')}` }) }catch(err){ console.error('navigation failed', err); uni.showToast({ title: '无法打开换标列表', icon:'none' }) }
   }
 }
 </script>
