@@ -379,11 +379,11 @@ async function handleSave() {
       isGood: (typeof item.value.isGood === 'undefined' || item.value.isGood === null) ? 1 : Number(item.value.isGood),
       tempKey: item.value.tempKey,
       createBy: userStore.userInfo?.name,
-      // new fields required: receivedDate (current date), keeperId (current user id), ownerId (from parcel), ispaid, isconsigned
+      // new fields required: receivedDate (current date), keeperId (current user id), ownerId (from parcel), isPaid, isConsigned
       receivedDate: new Date().toISOString().split('T')[0],
       keeperId: userStore.userInfo?.id || (function(){ try { const s = uni.getStorageSync('loginUser'); return s? JSON.parse(s).id:null } catch(e){return null} })(),
       ownerId: ownerIdFromRoute && ownerIdFromRoute.value ? Number(ownerIdFromRoute.value) : (item.value.ownerId || null),
-      ispaid: 0,
+      isPaid: 0,
       isConsigned: 0
     }
 

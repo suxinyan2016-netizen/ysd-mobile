@@ -337,6 +337,7 @@ async function persistParcel(status = 1) {
     packageType: Number(packageType.value),
     ownerId: (owners.value[ownerIndex.value] && (owners.value[ownerIndex.value].id || owners.value[ownerIndex.value].userId)) || userStore.userInfo?.id,
     receiverId: userStore.userInfo?.id,
+    slot: parcel.value.slot || '',
     status // 1: saved, 2: submitted
   }
 

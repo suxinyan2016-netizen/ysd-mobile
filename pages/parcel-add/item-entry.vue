@@ -297,7 +297,7 @@ async function handleSave() {
       receivedDate: new Date().toISOString().split('T')[0],
       keeperId: userStore.userInfo?.id || (function(){ try { const s = uni.getStorageSync('loginUser'); return s? JSON.parse(s).id:null } catch(e){return null} })(),
       ownerId: ownerIdFromRoute ? Number(ownerIdFromRoute) : (item.value.ownerId || null),
-      ispaid: 0,
+      isPaid: 0,
       isConsigned: 0
     }
 

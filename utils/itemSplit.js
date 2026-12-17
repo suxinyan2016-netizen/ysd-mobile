@@ -33,7 +33,7 @@ export async function splitItem(itemId, splitQty) {
   delete copy.keepFee
   delete copy.packingFee
   delete copy.otherFee
-  delete copy.ispaid
+  delete copy.isPaid
   delete copy.feeRemarks
   delete copy.paymentDate
 
@@ -48,7 +48,6 @@ export async function splitItem(itemId, splitQty) {
   if (typeof orig.isGood !== 'undefined') copy.isGood = orig.isGood
 
   // ensure paid flags default to 0
-  if (typeof copy.ispaid === 'undefined' || copy.ispaid === null) copy.ispaid = 0
   if (typeof copy.isPaid === 'undefined' || copy.isPaid === null) copy.isPaid = 0
 
   // 3) create new item
