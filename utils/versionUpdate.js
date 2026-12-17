@@ -2,6 +2,10 @@ import { get } from './request.js'
 
 console.log('[版本更新] versionUpdate.js加载，get函数:', typeof get)
 
+// 全局更新状态标志，防止重复显示更新弹窗
+let isUpdating = false
+let updateDialogShown = false
+
 /**
  * 获取当前应用版本信息
  */
@@ -162,10 +166,20 @@ function showUpdateDialog(updateInfo, onConfirm, onCancel) {
  * @param {Number} progress 进度百分比
  */
 function showDownloadProgress(progress) {
-  uni.showLoading({
-    title: `下载中 ${progress}%`,
-    mask: true
-  })
+  // 避免频繁调用showLoading导致闪烁，只在进度变化超过5%时更新
+  if (typeof showDownloadProgress.lastProgress === 'undefined') {
+    showDownloadProgress.lastProgress = -1
+  }
+  
+  const shouldUpdate = Math.abs(progress - showDownloadProgress.lastProgress) >= 5 || progress === 100
+  
+  if (shouldUpdate) {
+    showDownloadProgress.lastProgress = progress
+    uni.showLoading({
+      title: `下载中 ${progress}%`,
+      mask: true
+    })
+  }
 }
 
 /**
@@ -178,6 +192,10 @@ async function performUpdate(updateInfo, logCallback = null) {
     console.log('[版本更新]', message)
     if (logCallback) logCallback(message)
   }
+
+  // 设置更新状态，防止重复显示更新弹窗
+  isUpdating = true
+  updateDialogShown = true
 
   try {
     const { downloadUrl } = updateInfo
@@ -202,6 +220,9 @@ async function performUpdate(updateInfo, logCallback = null) {
       title: '更新失败，请重试',
       icon: 'none'
     })
+    // 更新失败时重置状态，允许用户重试
+    isUpdating = false
+    updateDialogShown = false
   }
 }
 
@@ -214,6 +235,12 @@ export async function checkAndHandleUpdate(silent = false, logCallback = null) {
   const log = (message) => {
     console.log('[版本更新]', message)
     if (logCallback) logCallback(message)
+  }
+
+  // 如果正在更新或已显示过更新弹窗，直接返回
+  if (isUpdating || updateDialogShown) {
+    log('更新进行中或已显示过弹窗，跳过检查')
+    return
   }
 
   log('3. checkAndHandleUpdate开始，静默模式: ' + silent)
@@ -231,8 +258,17 @@ export async function checkAndHandleUpdate(silent = false, logCallback = null) {
       return
     }
 
+    // 再次检查是否正在更新（防止并发调用）
+    if (isUpdating || updateDialogShown) {
+      log('检查期间检测到更新进行中，跳过显示弹窗')
+      return
+    }
+
     log('6. 发现新版本，准备显示更新弹窗')
     const { updateType } = updateInfo
+
+    // 标记弹窗已显示，防止重复显示
+    updateDialogShown = true
 
     // 强制更新或建议更新
     showUpdateDialog(
@@ -245,6 +281,8 @@ export async function checkAndHandleUpdate(silent = false, logCallback = null) {
       () => {
         // 用户取消更新
         log('7. 用户取消更新')
+        // 重置弹窗标志，允许下次检查
+        updateDialogShown = false
         if (updateType === 'force') {
           // 强制更新不允许取消，重新显示弹窗
           setTimeout(() => {
@@ -257,6 +295,8 @@ export async function checkAndHandleUpdate(silent = false, logCallback = null) {
     )
   } catch (error) {
     log('5. 检查更新异常: ' + (error?.message || error))
+    // 异常时重置标志
+    updateDialogShown = false
   }
 }
 
