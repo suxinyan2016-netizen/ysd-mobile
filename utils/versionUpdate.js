@@ -5,6 +5,7 @@ console.log('[版本更新] versionUpdate.js加载，get函数:', typeof get)
 // 全局更新状态标志，防止重复显示更新弹窗
 let isUpdating = false
 let updateDialogShown = false
+let isChecking = false
 
 /**
  * 获取当前应用版本信息
@@ -99,8 +100,12 @@ function downloadApk(url, onProgress) {
     if (onProgress) {
       downloadTask.addEventListener('statechanged', (download, status) => {
         if (download.state === 3) { // 下载中
-          const progress = Math.round((download.downloadedSize / download.totalSize) * 100)
-          onProgress(progress)
+          const totalSize = download.totalSize
+          // totalSize 可能为 0 或未知，避免计算出 NaN/Infinity
+          if (totalSize > 0) {
+            const progress = Math.round((download.downloadedSize / totalSize) * 100)
+            onProgress(progress)
+          }
         }
       })
     }
@@ -127,6 +132,7 @@ function installApk(filePath) {
     },
     (error) => {
       console.error('安装失败:', error)
+      uni.hideLoading()
       uni.showToast({
         title: '安装失败，请手动安装',
         icon: 'none'
@@ -161,25 +167,43 @@ function showUpdateDialog(updateInfo, onConfirm, onCancel) {
   })
 }
 
+// 下载进度显示状态，避免频繁调用 showLoading 导致闪烁
+let progressLoadingShown = false
+let lastProgressValue = -1
+let lastProgressTime = 0
+
 /**
  * 显示下载进度
  * @param {Number} progress 进度百分比
  */
 function showDownloadProgress(progress) {
-  // 避免频繁调用showLoading导致闪烁，只在进度变化超过5%时更新
-  if (typeof showDownloadProgress.lastProgress === 'undefined') {
-    showDownloadProgress.lastProgress = -1
-  }
-  
-  const shouldUpdate = Math.abs(progress - showDownloadProgress.lastProgress) >= 5 || progress === 100
-  
-  if (shouldUpdate) {
-    showDownloadProgress.lastProgress = progress
-    uni.showLoading({
-      title: `下载中 ${progress}%`,
-      mask: true
-    })
-  }
+  if (typeof progress !== 'number' || !isFinite(progress)) return
+  progress = Math.max(0, Math.min(100, Math.round(progress)))
+
+  const now = Date.now()
+  const delta = Math.abs(progress - lastProgressValue)
+  // 首次显示、进度到100%、或距上次更新超过300ms且进度有变化时才刷新，
+  // 避免 showLoading 被高频重复调用造成闪烁
+  const shouldUpdate = !progressLoadingShown
+    || progress === 100
+    || (delta >= 1 && now - lastProgressTime >= 300)
+
+  if (!shouldUpdate) return
+
+  lastProgressValue = progress
+  lastProgressTime = now
+  progressLoadingShown = true
+  uni.showLoading({
+    title: `下载中 ${progress}%`,
+    mask: true
+  })
+}
+
+function hideDownloadProgress() {
+  progressLoadingShown = false
+  lastProgressValue = -1
+  lastProgressTime = 0
+  uni.hideLoading()
 }
 
 /**
@@ -208,13 +232,14 @@ async function performUpdate(updateInfo, logCallback = null) {
       showDownloadProgress(progress)
     })
 
-    uni.hideLoading()
+    hideDownloadProgress()
     log('下载完成，准备安装: ' + filePath)
 
     // 安装APK
+    uni.showLoading({ title: '安装中...', mask: true })
     installApk(filePath)
   } catch (error) {
-    uni.hideLoading()
+    hideDownloadProgress()
     log('更新失败: ' + error?.message || error)
     uni.showToast({
       title: '更新失败，请重试',
@@ -237,12 +262,13 @@ export async function checkAndHandleUpdate(silent = false, logCallback = null) {
     if (logCallback) logCallback(message)
   }
 
-  // 如果正在更新或已显示过更新弹窗，直接返回
-  if (isUpdating || updateDialogShown) {
-    log('更新进行中或已显示过弹窗，跳过检查')
+  // 如果正在更新、已显示过更新弹窗或正在检查中，直接返回
+  if (isUpdating || updateDialogShown || isChecking) {
+    log('更新进行中、已显示过弹窗或正在检查，跳过检查')
     return
   }
 
+  isChecking = true
   log('3. checkAndHandleUpdate开始，静默模式: ' + silent)
   try {
     log('4. 调用checkUpdate')
@@ -297,6 +323,8 @@ export async function checkAndHandleUpdate(silent = false, logCallback = null) {
     log('5. 检查更新异常: ' + (error?.message || error))
     // 异常时重置标志
     updateDialogShown = false
+  } finally {
+    isChecking = false
   }
 }
 
