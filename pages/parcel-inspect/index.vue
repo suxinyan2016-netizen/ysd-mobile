@@ -164,7 +164,7 @@
         </view>
         <view class="info-row">
           <text class="label">库位 (Slot):</text>
-          <view class="form-input picker-display editable" @click="openModal('itemSlot', slotOptions.map(s=>s.slot), '选择库位')">{{ selectedItemSlotName }}</view>
+          <view :class="['form-input', 'picker-display', 'editable', { 'slot-empty': !itemForm.slot }]" @click="openModal('itemSlot', slotOptions.map(s=>s.slot), '选择库位')">{{ selectedItemSlotName || '请选择库位' }}</view>
         </view>
       </view>
       
@@ -295,7 +295,7 @@ const CATEGORY_GROUP = 'Category'
 // slot options
 const slotOptions = ref([])
 const parcelSlotIndex = ref(0)
-const itemSlotIndex = ref(0)
+const itemSlotIndex = ref(null)
 
 // picker 需要 string 数组作为 range，维护一个 names 数组以供展示
 const categoryNames = computed(() => categories.value.map(d => d.dictName || ''))
@@ -307,7 +307,8 @@ const selectedParcelSlotName = computed(() => {
 })
 const selectedItemSlotName = computed(() => {
   if (!slotOptions.value || !slotOptions.value.length) return ''
-  const idx = itemSlotIndex.value || 0
+  if (itemSlotIndex.value === null) return ''
+  const idx = itemSlotIndex.value
   const s = slotOptions.value[idx]
   return s ? s.slot : ''
 })
@@ -436,7 +437,9 @@ async function loadSlots() {
       // if itemForm.slot is already set, find and set itemSlotIndex
       if (itemForm.value.slot) {
         const idx = slotOptions.value.findIndex(s => s.slot === itemForm.value.slot)
-        if (idx >= 0) itemSlotIndex.value = idx
+        itemSlotIndex.value = idx >= 0 ? idx : null
+      } else {
+        itemSlotIndex.value = null
       }
     }
   } catch (err) {
@@ -766,7 +769,8 @@ async function loadItemForm() {
       isUnpacked: item.isUnpacked ?? 0,
       isGood: item.isGood ?? 1,
       iqcResult: item.iqcResult ?? '',
-      slot: item.slot ?? '',
+      // Use item's slot if available, otherwise use empty string (don't fallback to parcel slot)
+      slot: item.slot || '',
       dictId: item.dictId ?? null
     }
     // set selectedCategoryIndex based on item.dictId
@@ -774,12 +778,13 @@ async function loadItemForm() {
       const idx = categories.value.findIndex(d => (d.dictId == itemForm.value.dictId) || (d.dictName === item.customerFeedback) )
       selectedCategoryIndex.value = idx >= 0 ? idx : -1
     }
-    // set itemSlotIndex based on item.slot
+    // set itemSlotIndex based on itemForm.value.slot
     if (itemForm.value.slot && Array.isArray(slotOptions.value) && slotOptions.value.length > 0) {
       const idx = slotOptions.value.findIndex(s => s.slot === itemForm.value.slot)
-      itemSlotIndex.value = idx >= 0 ? idx : 0
+      itemSlotIndex.value = idx >= 0 ? idx : null
     } else {
-      itemSlotIndex.value = 0
+      itemSlotIndex.value = null
+      // Don't set a default slot - keep it empty if item has no slot
     }
     console.log('loadItemForm 后 itemForm.iqcResult:', itemForm.value.iqcResult)
 
@@ -1347,6 +1352,19 @@ async function saveItemToServer() {
     throw new Error('无法获取用户信息，请重新登录')
   }
 
+  // Get slot value: use item's own slot if available, otherwise use dropdown selection if user explicitly chose one
+  let slotValue = itemForm.value.slot || ''
+  // If item has no slot but user selected one from dropdown, use the dropdown value
+  if (!slotValue && itemSlotIndex.value !== null && itemSlotIndex.value !== undefined && slotOptions.value && slotOptions.value.length > 0) {
+    const idx = itemSlotIndex.value
+    const selectedSlot = slotOptions.value[idx]
+    if (selectedSlot && selectedSlot.slot) {
+      slotValue = selectedSlot.slot
+    }
+  }
+  // If still no slot, keep it empty (don't use parcel slot or default slot)
+  console.log('[saveItemToServer] slotValue:', slotValue, 'itemForm.slot:', itemForm.value.slot, 'itemSlotIndex:', itemSlotIndex.value)
+
   const updateData = {
     itemId: item.itemId,
     qty: itemForm.value.qty,
@@ -1358,7 +1376,7 @@ async function saveItemToServer() {
     isUnpacked: itemForm.value.isUnpacked,
     isGood: itemForm.value.isGood,
     iqcResult: itemForm.value.iqcResult || '',
-    slot: itemForm.value.slot || '',
+    slot: slotValue,
     itemStatus: 1,
     ownerId: item.ownerId || parcel.value.ownerId || currentUserId,
     keeperId: currentUserId,
@@ -1796,6 +1814,7 @@ function goBack() {
 .value { color:#333; font-size:22rpx }
 .form-input { width:100%; flex:1; height:70rpx; border:none; border-bottom:1rpx solid #e6e6e6; border-radius:0; padding:0 8rpx; font-size:22rpx }
 .picker-display { height:70rpx; line-height:70rpx }
+.slot-empty { background-color: #fff5f5; border: 1rpx solid #ffccc7; }
 .radio-group { display:flex; gap:20rpx }
 .radio-item { padding:10rpx 20rpx; border:1rpx solid #ddd; border-radius:20rpx; color:#666; cursor:pointer; background:#fff }
 .radio-item.active { background:#409EFF; color:#fff; border-color:#409EFF }

@@ -595,9 +595,34 @@ onMounted(() => {
       }
     }
   } catch(e) { console.warn('storage fallback for parcelTransfer failed', e) }
+  // Load parcel slot if not already set
+  loadParcelSlot()
   // ensure we have a tempKey for this item session so image association can fallback reliably
   if (!item.value.tempKey) item.value.tempKey = 'tk_' + Date.now() + '_' + Math.floor(Math.random() * 1000000)
 })
+
+// Load slot from parcel if item.slot is empty
+async function loadParcelSlot() {
+  if (item.value.slot || !item.value.receiveParcelId) return
+  try {
+    const parcelRes = await ApiHelper.get('/parcels', { parcelId: item.value.receiveParcelId, pageSize: 1 })
+    if (parcelRes && parcelRes.code === 1 && parcelRes.data) {
+      const parcelData = Array.isArray(parcelRes.data) ? parcelRes.data[0] : 
+                        Array.isArray(parcelRes.data.rows) ? parcelRes.data.rows[0] : 
+                        parcelRes.data
+      if (parcelData && parcelData.slot) {
+        item.value.slot = parcelData.slot
+        // Update slotIndex to match the loaded slot
+        if (slotOptions.value && slotOptions.value.length) {
+          const idx = slotOptions.value.findIndex(s => s.slot === parcelData.slot)
+          if (idx >= 0) slotIndex.value = idx
+        }
+      }
+    }
+  } catch (err) {
+    console.warn('Failed to load parcel slot:', err)
+  }
+}
 </script>
 
 <style lang="scss" scoped>
